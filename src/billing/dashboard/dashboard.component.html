@@ -1,0 +1,232 @@
+<div class="p-6 bg-gray-50 min-h-screen relative">
+  <!-- Header -->
+  <h1 class="text-3xl font-bold text-gray-800 mb-6">Billing History</h1>
+
+  <!-- Toast -->
+  <div
+    *ngIf="showToast"
+    class="fixed top-8 left-1/2 transform -translate-x-1/2 z-50 animate-fade-in"
+  >
+    <div
+      class="flex items-start gap-3 bg-rose-50 rounded-lg px-5 py-4 shadow-md w-[360px] sm:w-[420px]"
+    >
+      <div
+        class="flex items-center justify-center w-6 h-6 mt-1 rounded-full bg-rose-200"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke-width="2.5"
+          stroke="red"
+          class="w-4 h-4"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M6 18L18 6M6 6l12 12"
+          />
+        </svg>
+      </div>
+      <div class="flex-1">{{ toastMessage }}</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div
+    class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-3"
+  >
+    <input
+      type="text"
+      placeholder="Search description..."
+      class="h-10 w-full sm:w-80 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+      (input)="onSearchChange($any($event.target).value)"
+    />
+
+    <div class="flex gap-3">
+      <button
+        (click)="exportTransactions()"
+        class="h-10 px-4 rounded-md bg-gray-600 text-white text-sm font-medium shadow cursor-pointer transition"
+      >
+        Export
+      </button>
+      <sdf-select
+        label="All Status"
+        [options]="statusOptions"
+        (select)="onStatusSelected($event)"
+      ></sdf-select>
+      <sdf-select
+        label="All Categories"
+        [options]="categoryOptions"
+        (select)="onCategorySelected($event)"
+      ></sdf-select>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div
+    class="overflow-x-auto bg-white rounded-lg shadow min-h-[200px] flex items-center justify-center"
+    *ngIf="loading"
+  >
+    <div class="flex flex-col items-center gap-3 text-gray-600">
+      <div
+        class="h-6 w-6 border-2 border-gray-400 border-t-transparent rounded-full animate-spin"
+      ></div>
+      <p class="text-sm">Loading transactions...</p>
+    </div>
+  </div>
+
+  <div class="overflow-x-auto bg-white rounded-lg shadow" *ngIf="!loading">
+    <table
+      class="min-w-full text-left text-sm text-gray-700 border-collapse table-auto"
+    >
+      <thead class="bg-gray-200 border-b text-gray-800 font-medium">
+        <tr>
+          <th
+            class="px-4 py-3 cursor-pointer w-34 hover:text-blue-600"
+            (click)="sortByDate()"
+          >
+            Date
+            <span *ngIf="sortDirection === 'asc'">▲</span>
+            <span *ngIf="sortDirection === 'desc'">▼</span>
+          </th>
+          <th class="pl-15 pr-3 py-3">Description</th>
+          <th class="px-4 py-3">Category</th>
+          <th class="px-4 py-3 w-50">Payment Method</th>
+          <th class="pr-15 py-3 text-right">Amount</th>
+          <th class="px-4 py-3 w-34">Status</th>
+          <th class="px-4 py-3 text-center w-12">Action</th>
+        </tr>
+      </thead>
+      <!-- Table body -->
+      <tbody>
+        <tr
+          *ngFor="let transaction of pagedTransactions()"
+          class="hover:bg-gray-100 border-b cursor-pointer transition"
+        >
+          <td class="px-4 py-3" (click)="openDetail(transaction.id)">
+            {{ transaction.date | date : 'MMM d, y' }}
+          </td>
+          <td class="pl-15 pr-3 py-3" (click)="openDetail(transaction.id)">
+            {{ transaction.description }}
+          </td>
+          <td class="px-4 py-3" (click)="openDetail(transaction.id)">
+            {{ transaction.category }}
+          </td>
+          <td class="px-4 py-3" (click)="openDetail(transaction.id)">
+            {{ transaction.paymentMethod }}
+          </td>
+          <td
+            class="pr-15 py-3 text-right"
+            (click)="openDetail(transaction.id)"
+          >
+            ${{ transaction.amount | number : '1.2-2' }}
+          </td>
+          <td class="px-4 py-3" (click)="openDetail(transaction.id)">
+            <span
+              class="text-xs px-2 py-1 rounded-full font-semibold text-center inline-block w-24"
+              [ngClass]="{
+                'bg-green-100 text-green-700':
+                  transaction.status === 'successful',
+                'bg-yellow-100 text-yellow-700':
+                  transaction.status === 'pending',
+                'bg-red-100 text-red-700': transaction.status === 'failed'
+              }"
+            >
+              {{ transaction.status }}
+            </span>
+          </td>
+
+          <td class="px-4 py-3 text-center">
+            <button
+              (click)="deleteTransaction(transaction.id, $event)"
+              class="p-2.5 rounded-full hover:bg-red-300 active:bg-gray-200 transition cursor-pointer"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke-width="1.8"
+                stroke="black"
+                class="w-5 h-5"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M9 3h6a1 1 0 0 1 1 1v1h4v2H4V5h4V4a1 1 0 0 1 1-1zm1 5v9m4-9v9M5 8h14v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z"
+                />
+              </svg>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Empty transactions -->
+    <div
+      *ngIf="transactions.length === 0"
+      class="flex flex-col items-center justify-center py-8 text-gray-500"
+    >
+      <p class="text-base font-medium">No transactions found</p>
+    </div>
+  </div>
+
+  <!-- Drawer (no black overlay now) -->
+  <div
+    class="fixed top-0 right-0 h-full w-126 bg-white shadow-xl transition-transform duration-400 ease-in-out"
+    [class.translate-x-full]="!showDetail"
+  >
+    <router-outlet></router-outlet>
+  </div>
+
+  <!-- Pagination controls -->
+  <div
+    class="flex justify-center items-center gap-3 mt-6 text-sm font-medium text-gray-700"
+  >
+    <button
+      class="flex items-center gap-1 px-4 py-1.5 border border-gray-300 rounded-lg shadow-sm hover:bg-gray-100 active:bg-gray-200 transition disabled:opacity-40 disabled:cursor-not-allowed"
+      (click)="onPageChange(page - 1)"
+      [disabled]="page === 1"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        class="h-4 w-4"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M15 19l-7-7 7-7"
+        />
+      </svg>
+      Prev
+    </button>
+
+    <span class="px-4 py-1.5 text-gray-800 select-none"> Page {{ page }} </span>
+
+    <button
+      class="flex items-center gap-1 px-4 py-1.5 border border-gray-300 rounded-lg shadow-sm hover:bg-gray-100 active:bg-gray-200 transition disabled:opacity-40 disabled:cursor-not-allowed"
+      (click)="onPageChange(page + 1)"
+      [disabled]="page * pageSize >= transactions.length"
+    >
+      Next
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        class="h-4 w-4"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M9 5l7 7-7 7"
+        />
+      </svg>
+    </button>
+  </div>
+</div>
